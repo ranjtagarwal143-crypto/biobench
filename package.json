@@ -1,0 +1,69 @@
+{
+  "name": "biobench",
+  "productName": "BioBench",
+  "version": "0.1.0",
+  "description": "BioBench - desktop biological sequence alignment editor and analysis suite",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "test": "node --test --test-reporter=dot \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check": "npm run typecheck && npm test && npm run build",
+    "dist": "node scripts/build.mjs && electron-builder --win portable",
+    "icon": "node scripts/make-icon.mjs",
+    "dist:dir": "node scripts/build.mjs && electron-builder --win dir"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "electron": "45.2.1",
+    "electron-builder": "26.18.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "build": {
+    "appId": "app.biobench.desktop",
+    "productName": "BioBench",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "BioBench-${version}-portable.exe"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "fasta",
+          "fas",
+          "fa",
+          "fna",
+          "faa",
+          "gb",
+          "gbk",
+          "aln",
+          "phy",
+          "nex",
+          "msa",
+          "ab1",
+          "scf"
+        ],
+        "name": "Sequence file"
+      }
+    ],
+    "copyright": "Copyright © 2026 BioBench contributors",
+    "electronDist": "node_modules/electron/dist"
+  },
+  "author": "BioBench contributors"
+}
