@@ -121,7 +121,8 @@ export interface Store {
   readonly docs: readonly AlignmentDoc[];
   activeDocId: string | null;
   prefs: AppPrefs;
-  newDoc(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId }): AlignmentDoc;
+  /** dirty: true for derived results that exist only in memory (asks to save on close) */
+  newDoc(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId; dirty?: boolean }): AlignmentDoc;
   getDoc(id: string): AlignmentDoc | undefined;
   activeDoc(): AlignmentDoc | null;
   setActive(id: string | null): void;
@@ -292,5 +293,5 @@ export interface AppContext {
   /** the editor of the active alignment pane, if any */
   activeEditor(): AlignmentEditorApi | null;
   /** open parsed sequences as a new alignment document pane */
-  openDocument(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId }): string;
+  openDocument(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId; dirty?: boolean }): string;
 }

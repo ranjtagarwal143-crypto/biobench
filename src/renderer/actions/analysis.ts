@@ -36,6 +36,25 @@ export function analysisCommands(app: BioApp): CommandDef[] {
   const code = () => Number(app.store.prefs.geneticCode ?? 1);
   const needNuc = () => { if (!isNuc(app)) throw new UserError('此功能需要核酸序列'); };
   const needProt = () => { if (isNuc(app)) throw new UserError('此功能需要蛋白质序列'); };
+  /**
+   * Open the transformed copies of the target sequences in a new, unsaved window (the source is unchanged).
+   * With a residue block selected (and no whole rows), only the block's columns are used.
+   */
+  const deriveWindow = (label: string, suffix: string, fn: (residues: string) => string) => {
+    const d = needDoc(app), s = selection(app);
+    const rows = targetRows(app, true);
+    const b = s.block && !s.rows.length ? s.block : null;
+    const region = b ? ` 列 ${b.c0 + 1}-${b.c1}` : '';
+    const seqs = rows.map(i => {
+      const q = d.sequences[i]!;
+      const src = b ? q.residues.slice(b.c0, b.c1) : q.residues;
+      const meta = { ...(q.meta ?? {}) };
+      delete meta.trace; delete meta.__nt; delete meta.__type;
+      return makeSequence({ name: `${q.name}_${suffix}`, description: `${q.description} [${label}${region}]`.trim(), residues: fn(src), type: q.type, meta });
+    });
+    app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_${suffix}`, sequences: seqs, dirty: true });
+    kit.toast(`已在新窗口打开 ${seqs.length} 条${label}序列，可用 “文件 › 保存 / 另存为” 导出`, 'ok');
+  };
 
   const seqCmds: CommandDef[] = [
     {
@@ -70,10 +89,11 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         app.openReport({ kind: 'text', title: `序列信息 — ${seq.name}`, text: lines.join('\n') }, needDoc(app).id);
       },
     },
-    { id: 'seq.revcomp', label: '反向互补', enabled: hasSeqs, run: () => { needNuc(); transformRows(app, '反向互补', reverseComplement); } },
-    { id: 'seq.revcompBlock', label: '反向互补选区', enabled: c => !!selection(c).block, run: () => { needNuc(); transformRows(app, '反向互补', reverseComplement); } },
-    { id: 'seq.reverse', label: '反向（不互补）', enabled: hasSeqs, run: () => transformRows(app, '反向', reverse) },
-    { id: 'seq.complement', label: '互补（不反向）', enabled: hasSeqs, run: () => { needNuc(); transformRows(app, '互补', complement); } },
+    { id: 'seq.revcomp', label: '反向互补 → 新窗口', enabled: hasSeqs, run: () => { needNuc(); deriveWindow('反向互补', 'revcomp', reverseComplement); } },
+    { id: 'seq.reverse', label: '反向（不互补）→ 新窗口', enabled: hasSeqs, run: () => deriveWindow('反向', 'rev', reverse) },
+    { id: 'seq.complement', label: '互补（不反向）→ 新窗口', enabled: hasSeqs, run: () => { needNuc(); deriveWindow('互补', 'comp', complement); } },
+    { id: 'seq.revcompInPlace', label: '反向互补（原位替换）', enabled: hasSeqs, run: () => { needNuc(); transformRows(app, '反向互补', reverseComplement); } },
+    { id: 'seq.revcompBlock', label: '反向互补选区（原位）', enabled: c => !!selection(c).block, run: () => { needNuc(); transformRows(app, '反向互补', reverseComplement); } },
     { id: 'seq.toRNA', label: 'DNA → RNA', enabled: hasSeqs, run: () => transformRows(app, 'DNA→RNA', toRNA, { retype: () => ({ type: 'RNA' }) }) },
     { id: 'seq.toDNA', label: 'RNA → DNA', enabled: hasSeqs, run: () => transformRows(app, 'RNA→DNA', toDNA, { retype: () => ({ type: 'DNA' }) }) },
     { id: 'seq.upper', label: '转为大写', enabled: hasSeqs, run: () => transformRows(app, '大写', s => s.toUpperCase()) },
@@ -110,7 +130,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
           const prot = translate(nt, { code: Number(r.code), frame: Math.abs(parseInt(fr, 10)) - 1, toStop: !!r.toStop });
           return makeSequence({ name: s.name, description: `${s.description} [翻译 ${fr}]`.trim(), residues: prot, type: 'PROTEIN' });
         });
-        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_翻译`, sequences: seqs });
+        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_翻译`, sequences: seqs, dirty: true });
       },
     },
     {
@@ -118,7 +138,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         needProt();
         const d = needDoc(app);
         const seqs = targetRows(app, true).map(i => d.sequences[i]!).map(s => makeSequence({ name: s.name, description: '反向翻译（每个氨基酸取第一个密码子）', residues: ungap(s.residues).split('').map(a => backTranslateAA(a, code())).join(''), type: 'DNA' }));
-        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_反向翻译`, sequences: seqs });
+        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_反向翻译`, sequences: seqs, dirty: true });
       },
     },
     {
@@ -182,7 +202,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         if (!orfs.length) { kit.toast('没有找到符合条件的 ORF', 'info'); return; }
         app.openReport(orfTable(orfs, seq.name), needDoc(app).id);
         const go = await kit.confirm('ORF', `找到 ${orfs.length} 个 ORF。是否将最长的 ${Math.min(orfs.length, 20)} 个翻译结果打开为新的蛋白窗口？`, { okLabel: '打开', cancelLabel: '不用' });
-        if (go) app.openDocument({ title: `${seq.name}_ORF`, sequences: orfs.slice(0, 20).map((o, i) => makeSequence({ name: `${seq.name}_orf${i + 1}`, description: `${o.frame} ${o.strand === 1 ? o.start + 1 : o.end}..${o.strand === 1 ? o.end : o.start + 1} ${o.aaLength} aa`, residues: o.protein, type: 'PROTEIN' })) });
+        if (go) app.openDocument({ title: `${seq.name}_ORF`, sequences: orfs.slice(0, 20).map((o, i) => makeSequence({ name: `${seq.name}_orf${i + 1}`, description: `${o.frame} ${o.strand === 1 ? o.start + 1 : o.end}..${o.strand === 1 ? o.end : o.start + 1} ${o.aaLength} aa`, residues: o.protein, type: 'PROTEIN' })), dirty: true });
       },
     },
     {
@@ -323,7 +343,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         const popts = { mode: r.mode, matrix: String(r.mat), gapOpen: Number(r.go), gapExtend: Number(r.ge) };
         const res = await work<{ result: PairwiseResult; report: string }>(app, '双序列比对', 'alignPair', [ungap(A.residues), ungap(B.residues), popts, [A.name, B.name]]);
         app.openReport({ kind: 'text', title: `双序列比对 ${A.name} vs ${B.name}`, text: res.report }, d.id);
-        if (r.open) app.openDocument({ title: `${A.name}_vs_${B.name}`, sequences: [{ ...A, id: `${A.id}a${Date.now()}`, residues: res.result.alignedA }, { ...B, id: `${B.id}b${Date.now()}`, residues: res.result.alignedB }] });
+        if (r.open) app.openDocument({ title: `${A.name}_vs_${B.name}`, sequences: [{ ...A, id: `${A.id}a${Date.now()}`, residues: res.result.alignedA }, { ...B, id: `${B.id}b${Date.now()}`, residues: res.result.alignedB }], dirty: true });
       },
     },
     {
@@ -363,7 +383,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         const aligned = padRows(res.aligned);
         if (r.newWin || rows.length !== d.sequences.length) {
           const seqs = rows.map((i, k) => ({ ...d.sequences[i]!, id: `${d.sequences[i]!.id}m${k}${Date.now()}`, residues: aligned[k]! }));
-          app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_比对`, sequences: seqs });
+          app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_比对`, sequences: seqs, dirty: true });
         } else {
           setRows(app, '多序列比对', aligned);
         }
@@ -434,7 +454,7 @@ export function analysisCommands(app: BioApp): CommandDef[] {
         const d = needDoc(app), b = selection(app).block!;
         const rows = paddedRows(d);
         const seqs = d.sequences.slice(b.r0, b.r1 + 1).map((s, k) => ({ ...s, id: `${s.id}x${k}${Date.now()}`, features: [], residues: rows[b.r0 + k]!.slice(b.c0, b.c1) }));
-        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_${b.c0 + 1}-${b.c1}`, sequences: seqs });
+        app.openDocument({ title: `${d.title.replace(/\.[^.]*$/, '')}_${b.c0 + 1}-${b.c1}`, sequences: seqs, dirty: true });
       },
     },
     {

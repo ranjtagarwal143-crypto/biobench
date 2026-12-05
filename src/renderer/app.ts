@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     clipboard: null,
     activeEditor(): AlignmentEditorApi | null { const d = store.activeDoc(); return d ? editors.get(d.id) ?? null : null; },
     editorOf(docId: string) { return editors.get(docId) ?? null; },
-    openDocument(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId }): string {
+    openDocument(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId; dirty?: boolean }): string {
       const doc = store.newDoc(init);
       return tabs.openPane({
         title: doc.title, kind: 'alignment', docId: doc.id,

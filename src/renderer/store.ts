@@ -44,12 +44,12 @@ export class DocStore implements Store {
     return () => this.listeners.get(event)?.delete(cb);
   }
 
-  newDoc(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId }): AlignmentDoc {
+  newDoc(init: { title: string; sequences: Sequence[]; filePath?: string; format?: FormatId; dirty?: boolean }): AlignmentDoc {
     const protein = init.sequences.length > 0 && init.sequences.filter(s => s.type === 'PROTEIN').length > init.sequences.length / 2;
     const settings: EditorSettings = { ...this.prefs.defaultEditor };
     if (protein && settings.colorScheme === 'nucleotide') settings.colorScheme = 'clustal';
     if (!protein && settings.colorScheme !== 'mono') settings.colorScheme = 'nucleotide';
-    const doc: AlignmentDoc = { id: newId('d'), title: init.title, filePath: init.filePath, format: init.format, sequences: init.sequences, dirty: false, settings };
+    const doc: AlignmentDoc = { id: newId('d'), title: init.title, filePath: init.filePath, format: init.format, sequences: init.sequences, dirty: init.dirty ?? false, settings };
     this._docs.push(doc);
     this.state.set(doc.id, { undo: [], redo: [], selection: emptySel() });
     this.emit('docs', doc.id);

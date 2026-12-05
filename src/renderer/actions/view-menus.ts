@@ -92,7 +92,7 @@ export const MENUS: MenuSpec[] = [
   {
     label: '序列', items: [
       { command: 'seq.new' }, { command: 'seq.rename' }, { command: 'seq.info' }, { command: 'seq.trace' }, { separator: true },
-      { label: '变换', submenu: [{ command: 'seq.revcomp' }, { command: 'seq.reverse' }, { command: 'seq.complement' }, { separator: true }, { command: 'seq.toRNA' }, { command: 'seq.toDNA' }, { separator: true }, { command: 'seq.upper' }, { command: 'seq.lower' }, { command: 'seq.degap' }] },
+      { label: '变换', submenu: [{ command: 'seq.revcomp' }, { command: 'seq.reverse' }, { command: 'seq.complement' }, { separator: true }, { command: 'seq.revcompInPlace' }, { separator: true }, { command: 'seq.toRNA' }, { command: 'seq.toDNA' }, { separator: true }, { command: 'seq.upper' }, { command: 'seq.lower' }, { command: 'seq.degap' }] },
       { label: '排列', submenu: [{ command: 'seq.moveUp' }, { command: 'seq.moveDown' }, { command: 'seq.sortName' }, { command: 'seq.toggleLock' }] },
       { separator: true },
       { label: '翻译', submenu: [{ command: 'seq.translate' }, { command: 'seq.translationReport' }, { command: 'seq.backTranslate' }, { command: 'aln.toggleTranslation' }] },
